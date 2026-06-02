@@ -2,6 +2,7 @@ import { useState } from 'react';
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
@@ -120,6 +121,9 @@ export function ShareModal({ noteId, open, onOpenChange }: ShareModalProps) {
       <DialogContent className="w-full max-w-md sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Share Note</DialogTitle>
+          <DialogDescription className="sr-only">
+            Generate and manage public share links for this note.
+          </DialogDescription>
         </DialogHeader>
 
         {/* Generate link form */}

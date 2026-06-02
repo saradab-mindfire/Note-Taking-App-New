@@ -33,12 +33,19 @@ vi.mock('@/hooks/useRevokeShareLink', () => ({
 
 import { ShareModal } from './ShareModal';
 import { useShareLinks } from '@/hooks/useShareLinks';
+import { useCreateShareLink } from '@/hooks/useCreateShareLink';
+import { useRevokeShareLink } from '@/hooks/useRevokeShareLink';
+
+const mockUseCreateShareLink = useCreateShareLink as ReturnType<typeof vi.fn>;
+const mockUseRevokeShareLink = useRevokeShareLink as ReturnType<typeof vi.fn>;
 
 const mockUseShareLinks = useShareLinks as ReturnType<typeof vi.fn>;
 
 beforeEach(() => {
   vi.clearAllMocks();
   mockUseShareLinks.mockReturnValue({ data: [], isLoading: false, isError: false, refetch: vi.fn() });
+  mockUseCreateShareLink.mockReturnValue({ mutate: mockCreateMutate, isPending: false, isError: false, error: null });
+  mockUseRevokeShareLink.mockReturnValue({ mutate: mockRevokeMutate, isPending: false, isError: false });
   Object.defineProperty(navigator, 'clipboard', {
     writable: true,
     value: { writeText: vi.fn().mockResolvedValue(undefined) },
@@ -125,6 +132,40 @@ describe('ShareModal', () => {
     renderModal();
     await userEvent.click(screen.getByRole('button', { name: /revoke/i }));
     expect(mockRevokeMutate).toHaveBeenCalledWith('tok123');
+  });
+
+  it('shows inline error message when generate link mutation fails', () => {
+    mockUseCreateShareLink.mockReturnValue({
+      mutate: mockCreateMutate,
+      isPending: false,
+      isError: true,
+      error: new Error('Failed to create share link'),
+    });
+    renderModal();
+    expect(screen.getByText(/failed to create share link/i)).toBeInTheDocument();
+  });
+
+  it('shows inline error message when revoke mutation fails', () => {
+    mockUseRevokeShareLink.mockReturnValue({
+      mutate: mockRevokeMutate,
+      isPending: false,
+      isError: true,
+    });
+    mockUseShareLinks.mockReturnValue({
+      data: [{
+        token: 'tok123',
+        shareUrl: 'http://localhost/share/tok123',
+        expiresAt: null,
+        revokedAt: null,
+        viewCount: 0,
+        createdAt: new Date(),
+      }],
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    });
+    renderModal();
+    expect(screen.getByText(/failed to revoke/i)).toBeInTheDocument();
   });
 
   it('displays expiry date when link has expiresAt', () => {

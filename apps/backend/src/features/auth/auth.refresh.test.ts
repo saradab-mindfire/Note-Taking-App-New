@@ -125,4 +125,20 @@ describe('POST /api/auth/refresh', () => {
     expect(res.status).toBe(400);
     expect(res.body.success).toBe(false);
   });
+
+  it('401 — token already used for rotation (revokedAt set after prior refresh)', async () => {
+    const refreshToken = generateRefreshToken(PAYLOAD);
+    mockPrisma.refreshToken.findUnique.mockResolvedValue({
+      token: refreshToken,
+      revokedAt: new Date(Date.now() - 500), // revoked when it was last used
+      expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+    });
+
+    const res = await request(app)
+      .post('/api/auth/refresh')
+      .send({ refreshToken });
+
+    expect(res.status).toBe(401);
+    expect(res.body.error).toBe('Refresh token expired or invalid');
+  });
 });

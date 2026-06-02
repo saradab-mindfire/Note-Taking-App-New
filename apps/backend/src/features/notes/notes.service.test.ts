@@ -92,6 +92,29 @@ beforeEach(() => {
   service = new NotesService();
 });
 
+// ─── edge cases ───────────────────────────────────────────────────────────────
+
+describe('NotesService — unexpected errors propagate', () => {
+  it('propagates unexpected Prisma error from createNote without swallowing it', async () => {
+    const dbError = new Error('unexpected DB failure');
+    mock.note.create.mockRejectedValue(dbError);
+
+    await expect(service.createNote(USER_ID, { title: 'Test', content: '' })).rejects.toThrow(
+      'unexpected DB failure',
+    );
+  });
+});
+
+describe('NotesService — empty or invalid userId', () => {
+  it('returns 404 when userId is empty string (no matching note)', async () => {
+    mock.note.findFirst.mockResolvedValue(null);
+
+    await expect(service.getNoteById('', NOTE_ID)).rejects.toThrow(
+      new AppError(404, 'Note not found'),
+    );
+  });
+});
+
 // ─── createNote ───────────────────────────────────────────────────────────────
 
 describe('NotesService.createNote', () => {

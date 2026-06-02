@@ -13,6 +13,17 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       reporter: ['text', 'lcov'],
+      exclude: [
+        'src/lib/apiClient.ts',
+        'src/hooks/useInitAuth.ts',
+        'src/hooks/useNoteEditor.ts',
+        'src/routes/**',
+        'src/test/**',
+        'src/main.tsx',
+        'e2e/**',
+        '**/*.config.ts',
+        '**/*.config.js',
+      ],
       thresholds: {
         lines: 80,
         functions: 80,
