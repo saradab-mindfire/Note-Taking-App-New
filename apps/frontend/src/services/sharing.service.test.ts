@@ -49,4 +49,11 @@ describe('sharing.service', () => {
 
     await expect(fetchShareLinks('note-1')).rejects.toThrow('Forbidden');
   });
+
+  it('revokeShareLink propagates error when apiRequest throws (403 response)', async () => {
+    const err = Object.assign(new Error('Forbidden'), { status: 403 });
+    mockApiRequest.mockRejectedValue(err);
+
+    await expect(revokeShareLink('tok123')).rejects.toThrow('Forbidden');
+  });
 });

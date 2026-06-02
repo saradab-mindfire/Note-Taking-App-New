@@ -36,6 +36,13 @@ describe('LoginPage', () => {
     expect(await screen.findByText(/invalid email/i)).toBeInTheDocument();
   });
 
+  it('shows validation error when email is whitespace only', async () => {
+    renderPage();
+    await userEvent.type(screen.getByLabelText(/email/i), '   ');
+    await userEvent.click(screen.getByRole('button', { name: /sign in/i }));
+    expect(await screen.findByText(/invalid email/i)).toBeInTheDocument();
+  });
+
   it('calls useLogin mutate with form values on valid submission', async () => {
     renderPage();
     await userEvent.type(screen.getByLabelText(/email/i), 'alice@example.com');

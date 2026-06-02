@@ -60,11 +60,18 @@ vi.mock('@/components/notes/VersionHistoryDrawer', () => ({
 
 import { NoteEditorPage } from './NoteEditorPage';
 import { useNoteEditor } from '@/hooks/useNoteEditor';
+import { useNote } from '@/hooks/useNote';
+import { useTagsList } from '@/hooks/useTagsList';
+
+const mockUseNote = useNote as ReturnType<typeof vi.fn>;
+const mockUseTagsList = useTagsList as ReturnType<typeof vi.fn>;
 
 const mockUseNoteEditor = useNoteEditor as ReturnType<typeof vi.fn>;
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mockUseNote.mockReturnValue({ data: null, isLoading: false, isError: false, error: null, refetch: vi.fn() });
+  mockUseTagsList.mockReturnValue({ data: [], isError: false });
   mockUseNoteEditor.mockReturnValue({
     editor: null,
     title: 'Test Note',
@@ -126,5 +133,67 @@ describe('NoteEditorPage', () => {
     });
     renderPage();
     expect(screen.getByText(/error saving/i)).toBeInTheDocument();
+  });
+
+  it('shows loading skeleton in edit mode when note is loading', () => {
+    mockUseNote.mockReturnValue({ data: null, isLoading: true, isError: false, error: null, refetch: vi.fn() });
+    renderPage('note-1');
+    expect(document.querySelectorAll('.animate-pulse').length).toBeGreaterThan(0);
+  });
+
+  it('shows error message and retry button when note fails to load in edit mode', () => {
+    mockUseNote.mockReturnValue({
+      data: null,
+      isLoading: false,
+      isError: true,
+      error: Object.assign(new Error('Not found'), { status: 404 }),
+      refetch: vi.fn(),
+    });
+    renderPage('note-1');
+    expect(screen.getByText(/note not found/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /retry/i })).toBeInTheDocument();
+  });
+
+  it('shows Share and History buttons in edit mode', () => {
+    renderPage('note-1');
+    expect(screen.getByRole('button', { name: /share/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /history/i })).toBeInTheDocument();
+  });
+
+  it('does not show Share or History buttons on new note route', () => {
+    renderPage();
+    expect(screen.queryByRole('button', { name: /share/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /history/i })).not.toBeInTheDocument();
+  });
+
+  it('shows tags unavailable message when tag fetch errors', () => {
+    mockUseTagsList.mockReturnValue({ data: [], isError: true });
+    renderPage('note-1');
+    expect(screen.getByText(/tags unavailable/i)).toBeInTheDocument();
+  });
+
+  it('renders tag buttons when tags are available', () => {
+    mockUseTagsList.mockReturnValue({
+      data: [{ id: 't1', name: 'Work', color: '#6366f1', userId: 'u1', createdAt: new Date(), updatedAt: new Date() }],
+      isError: false,
+    });
+    renderPage('note-1');
+    expect(screen.getByRole('button', { name: /work/i })).toBeInTheDocument();
+  });
+
+  it('shows "Saved" status label when saveStatus is saved', () => {
+    mockUseNoteEditor.mockReturnValue({
+      editor: null,
+      title: 'Test Note',
+      setTitle: vi.fn(),
+      tagIds: [],
+      setTagIds: vi.fn(),
+      titleError: null,
+      saveStatus: 'saved' as const,
+      isSaving: false,
+      save: mockSave,
+    });
+    renderPage('note-1');
+    expect(screen.getByText(/^saved$/i)).toBeInTheDocument();
   });
 });

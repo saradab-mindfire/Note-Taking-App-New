@@ -43,6 +43,10 @@ export async function createNote(dto: CreateNoteDto): Promise<NoteResponse> {
   return res.data;
 }
 
+export async function deleteNote(id: string): Promise<void> {
+  await apiRequest<void>(`/api/notes/${id}`, { method: 'DELETE' });
+}
+
 export async function updateNote(id: string, dto: UpdateNoteDto): Promise<NoteResponse> {
   const res = await apiRequest<ApiResponse<NoteResponse>>(`/api/notes/${id}`, {
     method: 'PATCH',

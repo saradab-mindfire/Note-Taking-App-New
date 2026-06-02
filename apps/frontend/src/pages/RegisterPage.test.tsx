@@ -40,6 +40,15 @@ describe('RegisterPage', () => {
     expect(await screen.findByText(/passwords do not match/i)).toBeInTheDocument();
   });
 
+  it('shows validation error when password is below minimum length', async () => {
+    renderPage();
+    await userEvent.type(screen.getByLabelText(/email/i), 'alice@example.com');
+    await userEvent.type(screen.getByLabelText(/^password$/i), 'short');
+    await userEvent.type(screen.getByLabelText(/confirm password/i), 'short');
+    await userEvent.click(screen.getByRole('button', { name: /create account/i }));
+    expect(await screen.findByText(/at least 8 characters/i)).toBeInTheDocument();
+  });
+
   it('calls useRegister mutate with email and password on valid submission', async () => {
     renderPage();
     await userEvent.type(screen.getByLabelText(/email/i), 'alice@example.com');

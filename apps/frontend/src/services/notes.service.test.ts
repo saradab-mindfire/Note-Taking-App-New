@@ -5,7 +5,7 @@ vi.mock('@/lib/apiClient', () => ({
 }));
 
 import { apiRequest } from '@/lib/apiClient';
-import { fetchNotes, fetchNote, createNote, updateNote } from './notes.service';
+import { fetchNotes, fetchNote, createNote, updateNote, deleteNote, searchNotes } from './notes.service';
 
 const mockApiRequest = apiRequest as ReturnType<typeof vi.fn>;
 
@@ -62,5 +62,50 @@ describe('notes.service', () => {
     mockApiRequest.mockResolvedValue({ success: false, error: 'Not found' });
 
     await expect(fetchNote('bad-id')).rejects.toThrow('Not found');
+  });
+
+  it('createNote propagates error when apiRequest throws (400 response)', async () => {
+    const err = Object.assign(new Error('Bad Request'), { status: 400 });
+    mockApiRequest.mockRejectedValue(err);
+
+    await expect(createNote({ title: 'X', content: '' })).rejects.toThrow('Bad Request');
+  });
+
+  it('deleteNote propagates error when apiRequest throws (404 response)', async () => {
+    const err = Object.assign(new Error('Not Found'), { status: 404 });
+    mockApiRequest.mockRejectedValue(err);
+
+    await expect(deleteNote('missing-id')).rejects.toThrow('Not Found');
+  });
+
+  it('deleteNote calls DELETE /api/notes/:id', async () => {
+    mockApiRequest.mockResolvedValue(undefined);
+
+    await deleteNote('n1');
+
+    expect(mockApiRequest).toHaveBeenCalledWith('/api/notes/n1', expect.objectContaining({ method: 'DELETE' }));
+  });
+
+  it('fetchNotes includes tags query param when tags provided', async () => {
+    mockApiRequest.mockResolvedValue({ success: true, data: notesListResponse });
+
+    await fetchNotes({ page: 1, limit: 20, sortBy: 'createdAt', sortOrder: 'desc', tags: ['t1', 't2'], includeDeleted: false });
+
+    expect(mockApiRequest).toHaveBeenCalledWith(expect.stringContaining('tags=t1%2Ct2'));
+  });
+
+  it('searchNotes calls GET /api/search with query params', async () => {
+    const searchResponse = { results: [], total: 0, page: 1, limit: 10 };
+    mockApiRequest.mockResolvedValue({ success: true, data: searchResponse });
+
+    await searchNotes({ q: 'hello world', page: 1, limit: 10 });
+
+    expect(mockApiRequest).toHaveBeenCalledWith(expect.stringContaining('/api/search?'));
+  });
+
+  it('searchNotes throws when API returns success: false', async () => {
+    mockApiRequest.mockResolvedValue({ success: false, error: 'Server error' });
+
+    await expect(searchNotes({ q: 'test', page: 1, limit: 10 })).rejects.toThrow('Server error');
   });
 });

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import {
   Sheet,
   SheetContent,
+  SheetDescription,
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet';
@@ -233,6 +234,9 @@ export function VersionHistoryDrawer({
         <SheetContent side="right" className="w-full sm:max-w-md flex flex-col gap-4 overflow-y-auto">
           <SheetHeader>
             <SheetTitle>Version History</SheetTitle>
+            <SheetDescription className="sr-only">
+              Browse and restore previous versions of this note.
+            </SheetDescription>
           </SheetHeader>
 
           <div className="flex flex-col gap-4">
