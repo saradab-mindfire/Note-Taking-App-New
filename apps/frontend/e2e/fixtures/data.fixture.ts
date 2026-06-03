@@ -95,3 +95,14 @@ export async function createShareLink(
   const body = await res.json() as { success: boolean; data: { token: string; shareUrl: string } };
   return { token: body.data.token, shareUrl: body.data.shareUrl };
 }
+
+export async function revokeShareLink(
+  request: APIRequestContext,
+  accessToken: string,
+  token: string,
+): Promise<void> {
+  const res = await request.delete(`${API_URL}/api/share/${token}`, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  if (!res.ok()) throw new Error(`revokeShareLink failed: ${await res.text()}`);
+}
