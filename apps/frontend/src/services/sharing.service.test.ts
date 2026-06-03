@@ -5,7 +5,7 @@ vi.mock('@/lib/apiClient', () => ({
 }));
 
 import { apiRequest } from '@/lib/apiClient';
-import { fetchShareLinks, createShareLink, revokeShareLink } from './sharing.service';
+import { fetchShareLinks, createShareLink, revokeShareLink, fetchPublicNote } from './sharing.service';
 
 const mockApiRequest = apiRequest as ReturnType<typeof vi.fn>;
 
@@ -55,5 +55,48 @@ describe('sharing.service', () => {
     mockApiRequest.mockRejectedValue(err);
 
     await expect(revokeShareLink('tok123')).rejects.toThrow('Forbidden');
+  });
+
+  it('createShareLink passes expiresAt in request body', async () => {
+    const expiresAt = '2027-01-01T00:00:00.000Z';
+    mockApiRequest.mockResolvedValue({ success: true, data: { token: 'tok', shareUrl: '/share/tok', expiresAt } });
+
+    await createShareLink('note-1', { expiresAt });
+
+    expect(mockApiRequest).toHaveBeenCalledWith(
+      '/api/notes/note-1/share',
+      expect.objectContaining({ method: 'POST', body: JSON.stringify({ expiresAt }) }),
+    );
+  });
+
+  it('createShareLink throws when API returns success: false', async () => {
+    mockApiRequest.mockResolvedValue({ success: false, error: 'Forbidden' });
+
+    await expect(createShareLink('note-1', {})).rejects.toThrow('Forbidden');
+  });
+
+  it('fetchPublicNote calls GET /public/share/:token', async () => {
+    const noteData = { id: 'n1', title: 'Shared', content: '', createdAt: new Date(), updatedAt: new Date(), viewCount: 2 };
+    mockApiRequest.mockResolvedValue({ success: true, data: noteData });
+
+    await fetchPublicNote('tok123');
+
+    expect(mockApiRequest).toHaveBeenCalledWith('/public/share/tok123');
+  });
+
+  it('fetchPublicNote returns note data on success', async () => {
+    const noteData = { id: 'n1', title: 'Shared Note', content: '<p>Hi</p>', createdAt: new Date(), updatedAt: new Date(), viewCount: 5 };
+    mockApiRequest.mockResolvedValue({ success: true, data: noteData });
+
+    const result = await fetchPublicNote('tok123');
+
+    expect(result.title).toBe('Shared Note');
+    expect(result.viewCount).toBe(5);
+  });
+
+  it('fetchPublicNote throws when API returns success: false', async () => {
+    mockApiRequest.mockResolvedValue({ success: false, error: 'Link has expired' });
+
+    await expect(fetchPublicNote('tok123')).rejects.toThrow('Link has expired');
   });
 });

@@ -144,6 +144,42 @@ describe('POST /api/notes/:id/share', () => {
     const res = await request(app).post(`/api/notes/${NOTE_ID}/share`).send({});
     expect(res.status).toBe(401);
   });
+
+  it('token in response is 64-char lowercase hex', async () => {
+    mockNote.findFirst.mockResolvedValue(mockNoteRow);
+    mockSharedLink.create.mockResolvedValue(mockSharedLinkRow);
+
+    const res = await request(app).post(`/api/notes/${NOTE_ID}/share`).set(auth()).send({});
+
+    expect(res.status).toBe(201);
+    expect(res.body.data.token).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it('shareUrl is FRONTEND_URL/share/<token> in the response', async () => {
+    mockNote.findFirst.mockResolvedValue(mockNoteRow);
+    mockSharedLink.create.mockResolvedValue(mockSharedLinkRow);
+
+    const res = await request(app).post(`/api/notes/${NOTE_ID}/share`).set(auth()).send({});
+
+    expect(res.status).toBe(201);
+    const { token, shareUrl } = res.body.data as { token: string; shareUrl: string };
+    expect(shareUrl).toMatch(/^http:\/\/localhost:5173\/share\/[0-9a-f]{64}$/);
+    expect(shareUrl).toContain(token);
+  });
+
+  it('201 — accepts past expiresAt (no server-side input validation on expiry)', async () => {
+    const past = new Date(Date.now() - 60000).toISOString();
+    mockNote.findFirst.mockResolvedValue(mockNoteRow);
+    mockSharedLink.create.mockResolvedValue({ ...mockSharedLinkRow, expiresAt: new Date(past) });
+
+    const res = await request(app)
+      .post(`/api/notes/${NOTE_ID}/share`)
+      .set(auth())
+      .send({ expiresAt: past });
+
+    expect(res.status).toBe(201);
+    expect(res.body.data.expiresAt).not.toBeNull();
+  });
 });
 
 // ─── DELETE /api/share/:token ─────────────────────────────────────────────────
@@ -180,6 +216,18 @@ describe('DELETE /api/share/:token', () => {
   it('401 — no auth', async () => {
     const res = await request(app).delete(`/api/share/${TOKEN}`);
     expect(res.status).toBe(401);
+  });
+
+  it('204 — revoking an already-revoked link is idempotent', async () => {
+    mockSharedLink.findUnique.mockResolvedValue({
+      ...mockSharedLinkRow,
+      revokedAt: new Date(Date.now() - 1000),
+    });
+    mockSharedLink.update.mockResolvedValue({ ...mockSharedLinkRow, revokedAt: new Date() });
+
+    const res = await request(app).delete(`/api/share/${TOKEN}`).set(auth());
+
+    expect(res.status).toBe(204);
   });
 });
 
@@ -242,6 +290,16 @@ describe('GET /public/share/:token', () => {
     expect(res.status).toBe(404);
     expect(res.body.success).toBe(false);
   });
+
+  it('200 — accessible with a valid auth header (no auth required but allowed)', async () => {
+    mockSharedLink.findUnique.mockResolvedValue(mockSharedLinkRow);
+    mockSharedLink.update.mockResolvedValue({ ...mockSharedLinkRow, viewCount: 1 });
+
+    const res = await request(app).get(`/public/share/${TOKEN}`).set(auth());
+
+    expect(res.status).toBe(200);
+    expect(res.body.success).toBe(true);
+  });
 });
 
 // ─── GET /api/notes/:id/shares ────────────────────────────────────────────────
@@ -292,6 +350,18 @@ describe('GET /api/notes/:id/shares', () => {
   it('401 — no auth', async () => {
     const res = await request(app).get(`/api/notes/${NOTE_ID}/shares`);
     expect(res.status).toBe(401);
+  });
+
+  it('queries only non-revoked links (revokedAt: null in where clause)', async () => {
+    mockNote.findFirst.mockResolvedValue(mockNoteRow);
+    mockSharedLink.findMany.mockResolvedValue([mockSharedLinkRow]);
+
+    const res = await request(app).get(`/api/notes/${NOTE_ID}/shares`).set(auth());
+
+    expect(res.status).toBe(200);
+    expect(mockSharedLink.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: expect.objectContaining({ revokedAt: null }) }),
+    );
   });
 });
 

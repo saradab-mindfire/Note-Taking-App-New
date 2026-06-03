@@ -186,4 +186,35 @@ describe('ShareModal', () => {
     renderModal();
     expect(screen.getByText(/expires/i)).toBeInTheDocument();
   });
+
+  it('Generate link button is disabled and shows "Generating…" while mutation is pending', () => {
+    mockUseCreateShareLink.mockReturnValue({ mutate: mockCreateMutate, isPending: true, isError: false, error: null });
+    renderModal();
+    // Button text changes to 'Generating…' and is disabled when isPending
+    const btn = screen.getByRole('button', { name: /generating/i });
+    expect(btn).toBeDisabled();
+  });
+
+  it('displays view count for an active link', () => {
+    mockUseShareLinks.mockReturnValue({
+      data: [{
+        token: 'tok123',
+        shareUrl: 'http://localhost/share/tok123',
+        expiresAt: null,
+        revokedAt: null,
+        viewCount: 7,
+        createdAt: new Date(),
+      }],
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    });
+    renderModal();
+    expect(screen.getByText(/7/)).toBeInTheDocument();
+  });
+
+  it('does not render modal content when open is false', () => {
+    renderModal(false);
+    expect(screen.queryByRole('button', { name: /generate link/i })).not.toBeInTheDocument();
+  });
 });

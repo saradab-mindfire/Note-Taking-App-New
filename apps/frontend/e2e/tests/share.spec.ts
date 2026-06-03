@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { test, createNote, createShareLink, deleteNote, API_URL } from '../fixtures';
+import { test, createNote, createShareLink, revokeShareLink, deleteNote, API_URL } from '../fixtures';
 import { NoteEditorPage } from '../pages/NoteEditorPage';
 import { ShareModal } from '../pages/ShareModal';
 
@@ -66,5 +66,77 @@ test.describe('Scenario 5 — Share link generation and public access', () => {
     expect(res.status()).toBe(403);
 
     await deleteNote(request, accessToken, note.id);
+  });
+
+  test('revoked share link returns 403 from public API', async ({
+    request,
+    accessToken,
+  }) => {
+    const note = await createNote(request, accessToken, { title: `Revoke API ${Date.now()}` });
+    const link = await createShareLink(request, accessToken, note.id);
+
+    await revokeShareLink(request, accessToken, link.token);
+
+    const res = await request.get(`${API_URL}/public/share/${link.token}`);
+    expect(res.status()).toBe(403);
+    const body = await res.json() as { error: string };
+    expect(body.error.toLowerCase()).toContain('revoked');
+
+    await deleteNote(request, accessToken, note.id);
+  });
+
+  test('public share page renders note title in browser', async ({
+    authenticatedPage: page,
+    request,
+    accessToken,
+  }) => {
+    const note = await createNote(request, accessToken, { title: `Browser Share ${Date.now()}` });
+    const link = await createShareLink(request, accessToken, note.id);
+
+    // Navigate to the frontend public share route
+    const token = link.token;
+    await page.goto(`/share/${token}`);
+    await expect(page.getByRole('heading', { name: note.title })).toBeVisible({ timeout: 10000 });
+
+    await deleteNote(request, accessToken, note.id);
+  });
+
+  test('public share page accessible to unauthenticated user (no redirect to login)', async ({
+    page,
+    request,
+    accessToken,
+  }) => {
+    const note = await createNote(request, accessToken, { title: `Unauth Share ${Date.now()}` });
+    const link = await createShareLink(request, accessToken, note.id);
+
+    // Use a fresh unauthenticated page (no auth injected)
+    await page.goto(`/share/${link.token}`);
+    await expect(page.getByRole('heading', { name: note.title })).toBeVisible({ timeout: 10000 });
+    // Must NOT be redirected to /login
+    expect(page.url()).not.toContain('/login');
+
+    await deleteNote(request, accessToken, note.id);
+  });
+
+  test('public share page shows revoked error in browser', async ({
+    authenticatedPage: page,
+    request,
+    accessToken,
+  }) => {
+    const note = await createNote(request, accessToken, { title: `Revoke UI ${Date.now()}` });
+    const link = await createShareLink(request, accessToken, note.id);
+    await revokeShareLink(request, accessToken, link.token);
+
+    await page.goto(`/share/${link.token}`);
+    await expect(page.getByText(/revoked/i)).toBeVisible({ timeout: 10000 });
+
+    await deleteNote(request, accessToken, note.id);
+  });
+
+  test('public share page shows not found error for unknown token', async ({
+    authenticatedPage: page,
+  }) => {
+    await page.goto('/share/nonexistenttoken0000000000000000000000000000000000000000000000');
+    await expect(page.getByText(/not found/i)).toBeVisible({ timeout: 10000 });
   });
 });

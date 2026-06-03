@@ -7,5 +7,6 @@ export {
   createTag,
   deleteTag,
   createShareLink,
+  revokeShareLink,
 } from './data.fixture';
 export type { CreatedNote, CreatedTag, CreatedShareLink } from './data.fixture';

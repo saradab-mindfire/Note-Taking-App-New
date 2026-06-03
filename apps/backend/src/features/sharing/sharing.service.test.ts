@@ -185,4 +185,92 @@ describe('SharingService.getPublicNote', () => {
 
     await expect(service.getPublicNote(TOKEN)).rejects.toThrow(new AppError(403, 'Note is no longer available'));
   });
+
+  it('succeeds when expiresAt is in the future', async () => {
+    const future = new Date(Date.now() + 86400000);
+    mockSharedLink.findUnique.mockResolvedValue({ ...linkRow, expiresAt: future });
+    mockSharedLink.update.mockResolvedValue({ ...linkRow, expiresAt: future, viewCount: 1 });
+
+    const result = await service.getPublicNote(TOKEN);
+
+    expect(result.title).toBe('Test');
+    expect(result.viewCount).toBe(1);
+  });
+
+  it('reports revoked before expired when both conditions are true', async () => {
+    const past = new Date(Date.now() - 1000);
+    mockSharedLink.findUnique.mockResolvedValue({ ...linkRow, revokedAt: past, expiresAt: past });
+
+    await expect(service.getPublicNote(TOKEN)).rejects.toThrow(new AppError(403, 'Link has been revoked'));
+  });
+});
+
+// ─── SharingService.listShareLinks ────────────────────────────────────────────
+
+describe('SharingService.listShareLinks', () => {
+  it('returns mapped links for note owner', async () => {
+    mockNote.findFirst.mockResolvedValue(noteRow);
+    mockSharedLink.findMany.mockResolvedValue([linkRow]);
+
+    const result = await service.listShareLinks(USER_ID, NOTE_ID);
+
+    expect(result).toHaveLength(1);
+    expect(result[0].token).toBe(TOKEN);
+    expect(result[0].shareUrl).toContain(`/share/${TOKEN}`);
+    expect(result[0].viewCount).toBe(0);
+  });
+
+  it('queries only non-revoked links', async () => {
+    mockNote.findFirst.mockResolvedValue(noteRow);
+    mockSharedLink.findMany.mockResolvedValue([]);
+
+    await service.listShareLinks(USER_ID, NOTE_ID);
+
+    expect(mockSharedLink.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: expect.objectContaining({ revokedAt: null }) }),
+    );
+  });
+
+  it('returns empty array when no active links exist', async () => {
+    mockNote.findFirst.mockResolvedValue(noteRow);
+    mockSharedLink.findMany.mockResolvedValue([]);
+
+    const result = await service.listShareLinks(USER_ID, NOTE_ID);
+
+    expect(result).toEqual([]);
+  });
+
+  it('throws 404 when note not found', async () => {
+    mockNote.findFirst.mockResolvedValue(null);
+
+    await expect(service.listShareLinks(USER_ID, NOTE_ID)).rejects.toThrow(new AppError(404, 'Note not found'));
+  });
+
+  it('throws 403 when user does not own the note', async () => {
+    mockNote.findFirst.mockResolvedValue({ ...noteRow, userId: OTHER_USER });
+
+    await expect(service.listShareLinks(USER_ID, NOTE_ID)).rejects.toThrow(new AppError(403, 'Forbidden'));
+  });
+});
+
+// ─── Token and URL shape ──────────────────────────────────────────────────────
+
+describe('SharingService.generateShareLink — token and URL shape', () => {
+  it('token is 64-char lowercase hex', async () => {
+    mockNote.findFirst.mockResolvedValue(noteRow);
+    mockSharedLink.create.mockResolvedValue(linkRow);
+
+    const result = await service.generateShareLink(USER_ID, NOTE_ID, {});
+
+    expect(result.token).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it('shareUrl is FRONTEND_URL + /share/ + token', async () => {
+    mockNote.findFirst.mockResolvedValue(noteRow);
+    mockSharedLink.create.mockResolvedValue(linkRow);
+
+    const result = await service.generateShareLink(USER_ID, NOTE_ID, {});
+
+    expect(result.shareUrl).toBe(`http://localhost:5173/share/${result.token}`);
+  });
 });
