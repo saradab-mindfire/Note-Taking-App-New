@@ -1,4 +1,5 @@
 schema: spec-driven
+template: openspec/templates/SPEC.md
 
 context: |
   Project: Note Taking Monorepo

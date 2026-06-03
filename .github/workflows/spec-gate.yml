@@ -1,0 +1,20 @@
+name: Spec Gate
+
+on:
+  pull_request:
+    branches: [master, main]
+
+jobs:
+  spec-gate:
+    name: Validate spec artifacts
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate OpenSpec change artifacts
+        run: |
+          chmod +x .github/scripts/check-spec.sh
+          bash .github/scripts/check-spec.sh
+        env:
+          BRANCH: ${{ github.head_ref }}

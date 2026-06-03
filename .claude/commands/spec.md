@@ -6,6 +6,21 @@ Create or update OpenSpec change artifacts from validated context.
 
 Produce a spec-first change proposal with clear capability deltas and requirement scenarios before implementation.
 
+## Template
+
+`openspec/templates/SPEC.md` — copy to `openspec/changes/<ticket-slug>/` as the starting point.
+Split capability specs into `specs/<capability>/spec.md` for multi-capability changes.
+
+## CI Gate
+
+`.github/workflows/spec-gate.yml` runs on every PR targeting master. It calls
+`.github/scripts/check-spec.sh`, which verifies:
+- `proposal.md`, `design.md`, `tasks.md` exist in the change directory
+- At least one `specs/<capability>/spec.md` exists
+- Every spec.md contains at least one `#### Scenario`
+
+The gate is skipped for branches without an `AB-NNNN` ticket ID.
+
 ## Inputs
 
 - Ticket ID and title
